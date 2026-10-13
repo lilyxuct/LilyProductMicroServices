@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path="docker-compose.yml" />
+  </Folder>
+  <Project Path="Product.API/Product.API.csproj">
+    <BuildDependency Project="Product.Worker/Product.Worker.csproj" />
+  </Project>
+  <Project Path="Product.Contract/Product.Contracts.csproj" />
+  <Project Path="Product.Worker/Product.Worker.csproj" />
+</Solution>
