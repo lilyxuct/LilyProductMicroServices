@@ -19,6 +19,9 @@ namespace Product.Worker.Messaging
         {
             services.Configure<RabbitMqOptions>(configuration.GetSection("RabbitMq"));
 
+            // Register the idempotency filter for consumers
+            services.AddScoped(typeof(IdempotencyFilter<>));
+
             // Register consumer DB (separate sqlite for consumer inbox state)
             services.AddDbContext<ConsumerDbContext>(options =>
                 options.UseSqlite(configuration.GetConnectionString("ConsumerConnection") ?? "Data Source=consumer_db.sqlite"));
@@ -39,6 +42,10 @@ namespace Product.Worker.Messaging
                     });
 
                     cfg.UseMessageRetry(r => r.Interval(3, TimeSpan.FromSeconds(5))); // Retry 3 times with 5 seconds interval
+
+                    // Use the centralized idempotency consume filter to atomically record MessageId
+                    // and skip duplicate deliveries. The filter type is resolved from DI.
+                    cfg.UseConsumeFilter(typeof(IdempotencyFilter<>), context);
 
                     cfg.ConfigureEndpoints(context);
 

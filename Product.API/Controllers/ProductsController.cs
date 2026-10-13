@@ -50,24 +50,31 @@ namespace Product.API.Controllers
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateProduct(Guid id, [FromBody] ProductModel updatedProduct)
+        public async Task<IActionResult> UpdateProduct(Guid id, [FromBody] ProductModel updatedProduct,[FromHeader(Name = "X-Message-Id")] Guid? messageId = null)
         {
             var product = await dbContext.Products.FindAsync(id);
             if (product == null)
             {
                 return NotFound();
             }
-
+            product.Id = id;
             product.Name = updatedProduct.Name;
             product.Description = updatedProduct.Description ?? string.Empty;
             product.Price = updatedProduct.Price;
 
-            await publishEndpoint.Publish(new ProductUpdated(
-                product.Id,
-                product.Name,
-                product.Description ?? string.Empty,
-                product.Price
-            ));
+            //await publishEndpoint.Publish(new ProductUpdated(
+            //    product.Id,
+            //    product.Name,
+            //    product.Description ?? string.Empty,
+            //    product.Price
+            //));
+
+            var evt = new ProductUpdated(product.Id, product.Name, product.Description ?? string.Empty, product.Price);
+
+            if (messageId.HasValue)
+                await publishEndpoint.Publish(evt, ctx => ctx.MessageId = messageId.Value);
+            else
+                await publishEndpoint.Publish(evt);
 
             await dbContext.SaveChangesAsync();
 

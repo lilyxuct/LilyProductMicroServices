@@ -1,49 +1,32 @@
-﻿using System;
-using System.Threading.Tasks;
-using Microsoft.EntityFrameworkCore;
+﻿using System.Threading.Tasks;
 using Microsoft.Extensions.Logging;
 using MassTransit;
 using Product.Contracts.Events;
-using Product.Worker.Data;
 
 namespace Product.Worker.Consumers
 {
     public class ProductDeletedConsumer : IConsumer<ProductDeleted>
     {
         readonly ILogger<ProductDeletedConsumer> _logger;
-        readonly ConsumerDbContext _db;
 
-        public ProductDeletedConsumer(ILogger<ProductDeletedConsumer> logger, ConsumerDbContext db)
+        public ProductDeletedConsumer(ILogger<ProductDeletedConsumer> logger)
         {
             _logger = logger;
-            _db = db;
         }
 
-        public async Task Consume(ConsumeContext<ProductDeleted> context)
+        public Task Consume(ConsumeContext<ProductDeleted> context)
         {
-            var envelopeId = context.MessageId ?? Guid.NewGuid();
-
-            var consumed = new ConsumedMessage
+            var envelopeId = context.MessageId;
+            if (!envelopeId.HasValue)
             {
-                MessageId = envelopeId,
-                CreatedAt = DateTime.UtcNow,
-                MessageType = nameof(ProductDeleted)
-            };
-
-            try
-            {
-                _db.ConsumedMessages.Add(consumed);
-                await _db.SaveChangesAsync(context.CancellationToken);
-            }
-            catch (DbUpdateException)
-            {
-                _logger.LogInformation("Duplicate message {MessageId} detected - skipping processing.", envelopeId);
-                return;
+                _logger.LogWarning("MessageId missing for ProductDeleted; dedupe cannot be guaranteed.");
             }
 
             var message = context.Message;
             _logger.LogInformation("Product deleted: {ProductId}", message.Id);
             // handle deletion...
+
+            return Task.CompletedTask;
         }
     }
 }

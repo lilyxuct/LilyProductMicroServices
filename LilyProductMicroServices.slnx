@@ -2,6 +2,7 @@
   <Folder Name="/Solution Items/">
     <File Path="docker-compose.yml" />
   </Folder>
+  <Project Path="IdenpotencyUnitTest/IdenpotencyUnitTest.csproj" Id="3f9f683a-0fed-448c-b1bb-b2b3c736f1f0" />
   <Project Path="Product.API/Product.API.csproj">
     <BuildDependency Project="Product.Worker/Product.Worker.csproj" />
   </Project>

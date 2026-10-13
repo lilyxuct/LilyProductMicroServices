@@ -6,25 +6,23 @@ using Microsoft.OpenApi;
 using Product.API.Data;
 using Product.API.Messaging;
 using Swashbuckle.AspNetCore;
-using Microsoft.Extensions.Logging;
-
-
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
+// resolve DB file relative to the app content root (project folder in dev)
+var dbPath = Path.Combine(builder.Environment.ContentRootPath, "db.sqlite");
+builder.Configuration["ConnectionStrings:DefaultConnection"] = $"Data Source={dbPath}";
 
-// Logging: console + filter for MassTransit
-builder.Logging.ClearProviders();
-builder.Logging.AddConsole();
-builder.Logging.SetMinimumLevel(LogLevel.Information);
-// enable more detailed MassTransit logs
-builder.Logging.AddFilter("MassTransit", LogLevel.Debug);
-// optional: EF Core command logging
-builder.Logging.AddFilter("Microsoft.EntityFrameworkCore.Database.Command", LogLevel.Information);
+// Configure Serilog from configuration
+Log.Logger = new LoggerConfiguration()
+    .ReadFrom.Configuration(builder.Configuration)
+    .Enrich.FromLogContext()
+    .CreateLogger();
 
+builder.Host.UseSerilog();
 
 // Add services to the container.
-
 builder.Services.AddControllers();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -38,14 +36,13 @@ builder.Services.AddSwaggerGen(c =>
 
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMq"));
 
-//RabbitMQ Configuration
 builder.Services.AddMassTransit(x =>
 {
-  x.AddEntityFrameworkOutbox<AppDbContext>(o =>
-  {
-      o.UseSqlite();
-      o.UseBusOutbox();
-  });
+    x.AddEntityFrameworkOutbox<AppDbContext>(o =>
+    {
+        o.UseSqlite();
+        o.UseBusOutbox();
+    });
 
     x.UsingRabbitMq((context, cfg) =>
     {
@@ -59,28 +56,34 @@ builder.Services.AddMassTransit(x =>
     });
 });
 
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 
 var app = builder.Build();
 
-// Configure the HTTP request pipeline.
-//if (app.Environment.IsDevelopment())
-//{
-//    app.MapOpenApi();
-//}
-
-app.UseHttpsRedirection();
-
-app.UseSwagger();
-app.UseSwaggerUI(c =>
+try
 {
-    // explicit endpoint that matches the registered doc name above
-    c.SwaggerEndpoint("/swagger/v1/swagger.json", "Product.API v1");
-    c.RoutePrefix = string.Empty; // serve at "/"
-});
-app.UseAuthorization();
+    Log.Information("Starting web host");
 
-app.MapControllers();
+    app.UseHttpsRedirection();
 
-app.Run();
+    app.UseSwagger();
+    app.UseSwaggerUI(c =>
+    {
+        c.SwaggerEndpoint("/swagger/v1/swagger.json", "Product.API v1");
+        c.RoutePrefix = string.Empty;
+    });
+
+    app.UseAuthorization();
+
+    app.MapControllers();
+
+    app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Host terminated unexpectedly");
+}
+finally
+{
+    Log.CloseAndFlush();
+}

@@ -4,7 +4,7 @@ using System.Text;
 
 namespace Product.Contracts.Events
 {
-    public record ProductUpdated
+    public record ProductCreated
     (
             Guid Id,
             string Name,   
