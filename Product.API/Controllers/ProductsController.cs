@@ -5,12 +5,14 @@ using Product.API.Data;
 using Product.API.Models;
 using Product.Contracts.Events;
 using Microsoft.EntityFrameworkCore;
+using Product.API.Services;
+using Polly.CircuitBreaker;
 
 namespace Product.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class ProductsController(AppDbContext dbContext, IPublishEndpoint publishEndpoint) : ControllerBase
+    public class ProductsController(AppDbContext dbContext, IMessagePublisher messagePublisher) : ControllerBase
     {
         [HttpPost]
         public async Task<IActionResult> CreateProduct([FromBody] ProductModel product)
@@ -18,13 +20,20 @@ namespace Product.API.Controllers
             product.Id = Guid.NewGuid();
             dbContext.Products.Add(product);
 
-            // Publish the ProductCreated event
-            await publishEndpoint.Publish(new ProductCreated(
-                product.Id,
-                product.Name,
-                product.Description ?? string.Empty,
-                product.Price
-            ));
+            // Publish the ProductCreated event via IMessagePublisher (circuit-protected)
+            try
+            {
+                await messagePublisher.PublishAsync(new ProductCreated(
+                    product.Id,
+                    product.Name,
+                    product.Description ?? string.Empty,
+                    product.Price
+                ));
+            }
+            catch (BrokenCircuitException)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "Message broker unavailable (circuit open).");
+            }
 
             await dbContext.SaveChangesAsync();
 
@@ -42,7 +51,14 @@ namespace Product.API.Controllers
 
             dbContext.Products.Remove(product);
 
-            await publishEndpoint.Publish(new ProductDeleted(id));
+            try
+            {
+                await messagePublisher.PublishAsync(new ProductDeleted(id));
+            }
+            catch (BrokenCircuitException)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "Message broker unavailable (circuit open).");
+            }
 
             await dbContext.SaveChangesAsync();
 
@@ -50,31 +66,32 @@ namespace Product.API.Controllers
         }
 
         [HttpPut("{id}")]
-        public async Task<IActionResult> UpdateProduct(Guid id, [FromBody] ProductModel updatedProduct,[FromHeader(Name = "X-Message-Id")] Guid? messageId = null)
+        public async Task<IActionResult> UpdateProduct(Guid id, [FromBody] ProductModel updatedProduct, [FromHeader(Name = "X-Message-Id")] Guid? messageId = null)
         {
             var product = await dbContext.Products.FindAsync(id);
             if (product == null)
             {
                 return NotFound();
             }
+
             product.Id = id;
             product.Name = updatedProduct.Name;
             product.Description = updatedProduct.Description ?? string.Empty;
             product.Price = updatedProduct.Price;
 
-            //await publishEndpoint.Publish(new ProductUpdated(
-            //    product.Id,
-            //    product.Name,
-            //    product.Description ?? string.Empty,
-            //    product.Price
-            //));
-
             var evt = new ProductUpdated(product.Id, product.Name, product.Description ?? string.Empty, product.Price);
 
-            if (messageId.HasValue)
-                await publishEndpoint.Publish(evt, ctx => ctx.MessageId = messageId.Value);
-            else
-                await publishEndpoint.Publish(evt);
+            try
+            {
+                if (messageId.HasValue)
+                    await messagePublisher.PublishAsync(evt, messageId.Value);
+                else
+                    await messagePublisher.PublishAsync(evt);
+            }
+            catch (BrokenCircuitException)
+            {
+                return StatusCode(StatusCodes.Status503ServiceUnavailable, "Message broker unavailable (circuit open).");
+            }
 
             await dbContext.SaveChangesAsync();
 
@@ -86,7 +103,6 @@ namespace Product.API.Controllers
         {
             var products = await dbContext.Products.AsNoTracking().ToListAsync();
             return Ok(products);
-
         }
     }
 }
