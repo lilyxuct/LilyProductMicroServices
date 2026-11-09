@@ -8,9 +8,9 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Xunit;
-using Product.Worker.Data;
-using Product.Worker.Consumers;
-using Product.Worker.Messaging;
+using Product.Search.API.Data;
+using Product.Search.API.Consumers;
+using Product.Search.API.Messaging;
 using Product.Contracts.Events;
 
 

@@ -19,7 +19,8 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Product.Contract\Product.Contracts.csproj" />
-    <ProjectReference Include="..\Product.Worker\Product.Worker.csproj" />
+    <ProjectReference Include="..\Product.Search.API\Product.Search.API.csproj" />
+    <ProjectReference Include="..\Product.Search.API\Product.Search.API.csproj" />
   </ItemGroup>
 
   <ItemGroup>
