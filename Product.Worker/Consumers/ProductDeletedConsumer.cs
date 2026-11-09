@@ -1,32 +1,34 @@
-﻿using System.Threading.Tasks;
+﻿using MassTransit;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using MassTransit;
 using Product.Contracts.Events;
+using Product.Worker.Data;
 
 namespace Product.Worker.Consumers
 {
     public class ProductDeletedConsumer : IConsumer<ProductDeleted>
     {
+        private readonly SearchDbContext _db;
         readonly ILogger<ProductDeletedConsumer> _logger;
 
-        public ProductDeletedConsumer(ILogger<ProductDeletedConsumer> logger)
+        public ProductDeletedConsumer(SearchDbContext db, ILogger<ProductDeletedConsumer> logger)
         {
+            _db = db;
             _logger = logger;
         }
 
-        public Task Consume(ConsumeContext<ProductDeleted> context)
+        public async Task Consume(ConsumeContext<ProductDeleted> context)
         {
-            var envelopeId = context.MessageId;
-            if (!envelopeId.HasValue)
+            var m = context.Message;
+
+            var existing = await _db.Products.FirstOrDefaultAsync(x => x.Id == m.Id, context.CancellationToken);
+            if (existing is not null)
             {
-                _logger.LogWarning("MessageId missing for ProductDeleted; dedupe cannot be guaranteed.");
+                _db.Products.Remove(existing);
+                await _db.SaveChangesAsync(context.CancellationToken);
             }
 
-            var message = context.Message;
-            _logger.LogInformation("Product deleted: {ProductId}", message.Id);
-            // handle deletion...
-
-            return Task.CompletedTask;
+            _logger.LogInformation("Indexed ProductDeleted {ProductId}", m.Id);
         }
     }
 }

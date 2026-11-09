@@ -1,49 +1,48 @@
-﻿using System.Threading.Tasks;
+﻿using MassTransit;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
-using MassTransit;
 using Product.Contracts.Events;
-using Product.Worker.Services;
+using Product.Worker.Data;
 
 namespace Product.Worker.Consumers
 {
     public class ProductUpdatedConsumer : IConsumer<ProductUpdated>
     {
+        private readonly SearchDbContext _db;
         readonly ILogger<ProductUpdatedConsumer> _logger;
-        readonly IProcessedMessageTracker _tracker;
 
-        public ProductUpdatedConsumer(ILogger<ProductUpdatedConsumer> logger, IProcessedMessageTracker tracker)
+        public ProductUpdatedConsumer(SearchDbContext db, ILogger<ProductUpdatedConsumer> logger)
         {
+            _db = db;
             _logger = logger;
-            _tracker = tracker;
         }
 
-        public Task Consume(ConsumeContext<ProductUpdated> context)
+        public async Task Consume(ConsumeContext<ProductUpdated> context)
         {
-            // at top of Consume method
-            context.Headers.TryGetHeader("X-Message-Id", out var headerValue);
-            _logger.LogInformation("Received ProductUpdated. EnvelopeMessageId={EnvelopeId}, HeaderXMessageId={HeaderValue}, ProductId={ProductId}",
-                context.MessageId, headerValue, context.Message.Id);
+            var m = context.Message;
 
-            var envelopeId = context.MessageId;
-            if (!envelopeId.HasValue)
+            var existing = await _db.Products.FirstOrDefaultAsync(x => x.Id == m.Id, context.CancellationToken);
+            if (existing is null)
             {
-                _logger.LogWarning("MessageId missing for ProductUpdated; dedupe cannot be guaranteed. ProductId: {ProductId}", context.Message.Id);
+                _db.Products.Add(new SearchProduct
+                {
+                    Id = m.Id,
+                    Name = m.Name,
+                    Description = m.Description,
+                    Price = m.Price,
+                    UpdatedAtUtc = DateTime.UtcNow
+                });
             }
             else
             {
-                var id = envelopeId.Value;
-                if (!_tracker.TryMarkProcessed(id))
-                {
-                    _logger.LogInformation("Duplicate message detected. MessageId {MessageId} for Product {ProductId} - skipping processing.", id, context.Message.Id);
-                    return Task.CompletedTask;
-                }
+                existing.Name = m.Name;
+                existing.Description = m.Description;
+                existing.Price = m.Price;
+                existing.UpdatedAtUtc = DateTime.UtcNow;
             }
 
-            var message = context.Message;
-            _logger.LogInformation("Product updated: {ProductId} (MessageId: {MessageId})", message.Id, envelopeId);
-            // handle update...
-
-            return Task.CompletedTask;
+            await _db.SaveChangesAsync(context.CancellationToken);
+            _logger.LogInformation("Indexed ProductUpdated {ProductId}", m.Id);
         }
     }
 }

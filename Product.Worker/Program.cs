@@ -1,11 +1,15 @@
 using MassTransit;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
-using Product.Worker;
+using Product.Worker.Data;
 using Product.Worker.Messaging;
 using Serilog;
-using Product.Worker.Services;
 
-var builder = Host.CreateApplicationBuilder(args);
+var builder = WebApplication.CreateBuilder(args);
+
+// SQLite file path for search read model
+var searchDbPath = Path.Combine(builder.Environment.ContentRootPath, "search_db.sqlite");
+builder.Configuration["ConnectionStrings:SearchConnection"] = $"Data Source={searchDbPath}";
 
 // Serilog
 Log.Logger = new LoggerConfiguration()
@@ -13,23 +17,29 @@ Log.Logger = new LoggerConfiguration()
     .Enrich.FromLogContext()
     .CreateLogger();
 
-builder.Services.AddSerilog((services, loggerConfiguration) =>
-{
-    loggerConfiguration
-        .ReadFrom.Configuration(builder.Configuration)
-        .ReadFrom.Services(services)
-        .Enrich.FromLogContext();
-});
+builder.Host.UseSerilog();
 
-// Worker
-builder.Services.AddHostedService<Worker>();
+// MVC + Swagger
+builder.Services.AddControllers();
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
 
-builder.Services.AddSingleton<IProcessedMessageTracker, InMemoryProcessedMessageTracker>();
+// Search read-model DB
+builder.Services.AddDbContext<SearchDbContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("SearchConnection")));
 
-// RabbitMQ options
+// Durable idempotency store (separate sqlite file)
+var idempotencyDbPath = Path.Combine(builder.Environment.ContentRootPath, "consumer_db.sqlite");
+builder.Configuration["ConnectionStrings:DefaultConnection"] ??= $"Data Source={idempotencyDbPath}";
+
+builder.Services.AddDbContext<ConsumerDbContext>(options =>
+    options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+builder.Services.AddScoped(typeof(IdempotencyFilter<>));
+
+// RabbitMQ config
 builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMq"));
 
-// MassTransit (no API DbContext / outbox dependencies here)
 builder.Services.AddMassTransit(x =>
 {
     x.AddConsumers(typeof(Program).Assembly);
@@ -44,22 +54,25 @@ builder.Services.AddMassTransit(x =>
             h.Password(rabbitMqOptions.Password);
         });
 
+        cfg.UseConsumeFilter(typeof(IdempotencyFilter<>), context);
+
         cfg.ConfigureEndpoints(context);
     });
 });
 
-var host = builder.Build();
+var app = builder.Build();
 
-try
-{
-    Log.Information("Starting Product.Worker");
-    await host.RunAsync();
-}
-catch (Exception ex)
-{
-    Log.Fatal(ex, "Product.Worker terminated unexpectedly");
-}
-finally
-{
-    Log.CloseAndFlush();
-}
+// Create/migrate search DB on startup
+//using (var scope = app.Services.CreateScope())
+//{
+//    var db = scope.ServiceProvider.GetRequiredService<SearchDbContext>();
+//    await db.Database.MigrateAsync();
+//}
+
+app.UseSwagger();
+app.UseSwaggerUI();
+
+app.UseHttpsRedirection();
+app.MapControllers();
+
+await app.RunAsync();
