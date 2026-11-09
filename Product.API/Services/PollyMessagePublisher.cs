@@ -29,10 +29,13 @@ public class PollyMessagePublisher : IMessagePublisher
             _logger?.LogInformation("Publishing message {MessageType} with MessageId {MessageId}", typeof(T).FullName, messageId);
         }
 
-        // Execute the publish under the Polly policy; no external CancellationToken available from the interface
         await _policy.ExecuteAsync(async ct =>
         {
-            await _bus.Publish(message, ct);
+            await _bus.Publish(message, publishContext =>
+            {
+                if (messageId.HasValue)
+                    publishContext.MessageId = messageId.Value;
+            }, ct);
         }, CancellationToken.None);
     }
 }
