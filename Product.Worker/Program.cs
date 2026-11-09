@@ -1,51 +1,63 @@
-using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.DependencyInjection;
+using MassTransit;
+using Microsoft.Extensions.Options;
 using Product.Worker;
-using Product.Worker.Data;
 using Product.Worker.Messaging;
-using Product.Worker.Services;
 using Serilog;
+using Product.Worker.Services;
 
 var builder = Host.CreateApplicationBuilder(args);
 
+// Serilog
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(builder.Configuration)
     .Enrich.FromLogContext()
     .CreateLogger();
 
-// Configure Serilog from configuration
-Log.Logger = new LoggerConfiguration()
-    .ReadFrom.Configuration(builder.Configuration)
-    .Enrich.FromLogContext()
-    .CreateLogger();
+builder.Services.AddSerilog((services, loggerConfiguration) =>
+{
+    loggerConfiguration
+        .ReadFrom.Configuration(builder.Configuration)
+        .ReadFrom.Services(services)
+        .Enrich.FromLogContext();
+});
 
-// Add Serilog to the logging providers for the HostApplicationBuilder
-builder.Logging.ClearProviders();
-builder.Logging.AddSerilog(Log.Logger, dispose: true);
-
-
-builder.Services.AddMassTransitConfigurations(builder.Configuration);
+// Worker
+builder.Services.AddHostedService<Worker>();
 
 builder.Services.AddSingleton<IProcessedMessageTracker, InMemoryProcessedMessageTracker>();
-builder.Services.AddHostedService<Worker>();
+
+// RabbitMQ options
+builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("RabbitMq"));
+
+// MassTransit (no API DbContext / outbox dependencies here)
+builder.Services.AddMassTransit(x =>
+{
+    x.AddConsumers(typeof(Program).Assembly);
+
+    x.UsingRabbitMq((context, cfg) =>
+    {
+        var rabbitMqOptions = context.GetRequiredService<IOptions<RabbitMqOptions>>().Value;
+
+        cfg.Host(rabbitMqOptions.Host, "/", h =>
+        {
+            h.Username(rabbitMqOptions.UserName);
+            h.Password(rabbitMqOptions.Password);
+        });
+
+        cfg.ConfigureEndpoints(context);
+    });
+});
 
 var host = builder.Build();
 
 try
 {
-    // Ensure the consumer DB exists and the ConsumedMessages table is created
-    using (var scope = host.Services.CreateScope())
-    {
-        var db = scope.ServiceProvider.GetRequiredService<ConsumerDbContext>();
-        db.Database.EnsureCreated();
-    }
-
-    Log.Information("Worker starting");
-    host.Run();
+    Log.Information("Starting Product.Worker");
+    await host.RunAsync();
 }
 catch (Exception ex)
 {
-    Log.Fatal(ex, "Worker terminated unexpectedly");
+    Log.Fatal(ex, "Product.Worker terminated unexpectedly");
 }
 finally
 {
