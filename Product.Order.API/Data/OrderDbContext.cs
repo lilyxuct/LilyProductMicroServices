@@ -18,12 +18,7 @@ namespace Product.Order.API.Data
             modelBuilder.AddOutboxStateEntity();
             modelBuilder.AddInboxStateEntity();
 
-            modelBuilder.Entity<OrderModel>(b =>
-            {
-                b.HasKey(x => x.Id);
-                b.Property(x => x.Status).HasMaxLength(30).IsRequired();
-                b.HasIndex(x => x.ProductId);
-            });
+           
         }
     }
 }

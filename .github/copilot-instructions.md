@@ -2,3 +2,4 @@
 
 ## Project Guidelines
 - Prioritize implementing business functionality (product search, order service, AI prompt flow) before migrating transport from RabbitMQ to Azure Service Bus; treat Service Bus migration as a later step.
+- Ensure that answers reference the intended project precisely; correct the assistant when it targets the wrong API.
