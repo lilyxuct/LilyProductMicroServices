@@ -1,22 +1,21 @@
-﻿// PollyMessagePublisher.cs
+﻿using MassTransit;
+using Microsoft.Extensions.Logging;
+using Polly;
+using Product.API.Services;
 using System;
 using System.Threading;
 using System.Threading.Tasks;
-using MassTransit;
-using Polly;
-using Product.API.Services;
-using Microsoft.Extensions.Logging;
 
 public class PollyMessagePublisher : IMessagePublisher
 {
     private readonly IAsyncPolicy _policy;
-    private readonly IBus _bus;
+    private readonly IPublishEndpoint _publishEndpoint;
     private readonly ILogger<PollyMessagePublisher> _logger;
 
-    public PollyMessagePublisher(IAsyncPolicy policy, IBus bus, ILogger<PollyMessagePublisher> logger)
+    public PollyMessagePublisher(IAsyncPolicy policy, IPublishEndpoint publishEndpoint, ILogger<PollyMessagePublisher> logger)
     {
         _policy = policy ?? throw new ArgumentNullException(nameof(policy));
-        _bus = bus;
+        _publishEndpoint = publishEndpoint;
         _logger = logger;
     }
 
@@ -24,18 +23,15 @@ public class PollyMessagePublisher : IMessagePublisher
     {
         if (message == null) throw new ArgumentNullException(nameof(message));
 
-        if (messageId.HasValue)
-        {
-            _logger?.LogInformation("Publishing message {MessageType} with MessageId {MessageId}", typeof(T).FullName, messageId);
-        }
-
         await _policy.ExecuteAsync(async ct =>
         {
-            await _bus.Publish(message, publishContext =>
+            await _publishEndpoint.Publish(message, publishContext =>
             {
                 if (messageId.HasValue)
                     publishContext.MessageId = messageId.Value;
             }, ct);
         }, CancellationToken.None);
+
+        _logger.LogInformation("Published {MessageType}", typeof(T).FullName);
     }
 }

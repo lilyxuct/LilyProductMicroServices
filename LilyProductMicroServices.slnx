@@ -5,5 +5,6 @@
   <Project Path="IdenpotencyUnitTest/IdenpotencyUnitTest.csproj" Id="3f9f683a-0fed-448c-b1bb-b2b3c736f1f0" />
   <Project Path="Product.API/Product.API.csproj" />
   <Project Path="Product.Contract/Product.Contracts.csproj" />
+  <Project Path="Product.Order.API/Product.Order.API.csproj" Id="371e729d-cd37-4995-846d-bf522b4c1ef6" />
   <Project Path="Product.Search.API/Product.Search.API.csproj" />
 </Solution>
