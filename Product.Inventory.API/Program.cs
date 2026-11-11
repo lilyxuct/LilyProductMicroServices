@@ -30,7 +30,7 @@ builder.Services.AddScoped<IMessagePublisher, PollyMessagePublisher>();
 
 builder.Services.AddMassTransit(x =>
 {
-    x.AddConsumer<OrderPlacedConsumer>();
+    x.AddConsumer<ReserveInventoryConsumer>();
 
     x.AddEntityFrameworkOutbox<InventoryDbContext>(o =>
     {

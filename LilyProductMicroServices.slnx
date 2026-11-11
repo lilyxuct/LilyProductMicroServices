@@ -8,4 +8,6 @@
   <Project Path="Product.Inventory.API/Product.Inventory.API.csproj" Id="61883c8e-e0e8-4fbe-93f3-6dd66f661eae" />
   <Project Path="Product.Order.API/Product.Order.API.csproj" Id="371e729d-cd37-4995-846d-bf522b4c1ef6" />
   <Project Path="Product.Search.API/Product.Search.API.csproj" />
+  <Project Path="SagaIntegrationTest/SagaIntegrationTest.csproj" Id="b563915b-f713-47ec-89f3-343ff2cb6f56" />
+  <Project Path="SagaUnitTest/SagaUnitTest.csproj" Id="749ddf78-edd4-4514-bc2c-2b8dd0fae805" />
 </Solution>

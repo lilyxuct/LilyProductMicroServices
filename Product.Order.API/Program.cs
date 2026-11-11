@@ -7,6 +7,7 @@ using Polly;
 using Product.Order.API.Data;
 
 using Product.Order.API.Messaging;
+using Product.Order.API.Sagas;
 using Product.Order.API.Services;
 using Serilog;
 
@@ -57,10 +58,24 @@ builder.Services.Configure<RabbitMqOptions>(builder.Configuration.GetSection("Ra
 
 builder.Services.AddMassTransit(x =>
 {
+    x.AddSagaStateMachine<OrderStateMachine, OrderSagaState>()
+      .EntityFrameworkRepository(r =>
+      {
+          r.ExistingDbContext<OrderDbContext>();
+          r.UseSqlite();
+          r.ConcurrencyMode = ConcurrencyMode.Optimistic;
+      });
+
     x.AddEntityFrameworkOutbox<OrderDbContext>(o =>
     {
         o.UseSqlite();
         o.UseBusOutbox();
+    });
+
+    x.AddConfigureEndpointsCallback((context, name, endpoint) =>
+    {
+        endpoint.UseMessageRetry(r => r.Interval(3, TimeSpan.FromSeconds(5)));
+        endpoint.UseEntityFrameworkOutbox<OrderDbContext>(context);
     });
 
     x.UsingRabbitMq((context, cfg) =>
@@ -71,6 +86,9 @@ builder.Services.AddMassTransit(x =>
             h.Username(rabbitMqOptions.UserName);
             h.Password(rabbitMqOptions.Password);
         });
+
+      
+     
 
         cfg.ConfigureEndpoints(context);
     });
