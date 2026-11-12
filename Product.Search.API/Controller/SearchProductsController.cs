@@ -1,11 +1,13 @@
-﻿using Microsoft.AspNetCore.Mvc;
+﻿using Asp.Versioning;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Product.Search.API.Data;
 
 namespace Product.Search.API.Controllers
 {
     [ApiController]
-    [Route("api/search-products")]
+    [ApiVersion("1.0")]
+    [Route("api/v{version:apiVersion}/[controller]")]
     public class SearchProductsController(SearchDbContext db) : ControllerBase
     {
         [HttpGet]

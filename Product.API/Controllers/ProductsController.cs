@@ -1,17 +1,19 @@
-﻿using MassTransit;
+﻿using Asp.Versioning;
+using MassTransit;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using Polly.CircuitBreaker;
 using Product.API.Data;
 using Product.API.Models;
-using Product.Contracts.Events;
-using Microsoft.EntityFrameworkCore;
 using Product.API.Services;
-using Polly.CircuitBreaker;
+using Product.Contracts.Events;
 
 namespace Product.API.Controllers
 {
-    [Route("api/[controller]")]
     [ApiController]
+    [ApiVersion("1.0")]
+    [Route("api/v{version:apiVersion}/[controller]")]
     public class ProductsController(AppDbContext dbContext, IMessagePublisher messagePublisher) : ControllerBase
     {
         [HttpPost]

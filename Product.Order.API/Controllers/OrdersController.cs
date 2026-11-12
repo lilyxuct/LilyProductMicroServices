@@ -1,15 +1,17 @@
+using Asp.Versioning;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Polly.CircuitBreaker;
-using Product.Order.API.Data;
 using Product.Contracts.Events;
+using Product.Order.API.Data;
 using Product.Order.API.Models;
 using Product.Order.API.Services;
 
 namespace Product.Order.API.Controllers
 {
-    [Route("api/[controller]")]
     [ApiController]
+    [ApiVersion("1.0")]
+    [Route("api/v{version:apiVersion}/[controller]")]
     public class OrdersController(
         OrderDbContext dbContext,
         IMessagePublisher messagePublisher,
