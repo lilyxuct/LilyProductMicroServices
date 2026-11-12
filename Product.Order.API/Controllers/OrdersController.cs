@@ -10,15 +10,27 @@ namespace Product.Order.API.Controllers
 {
     [Route("api/[controller]")]
     [ApiController]
-    public class OrdersController(OrderDbContext dbContext, IMessagePublisher messagePublisher) : ControllerBase
+    public class OrdersController(
+        OrderDbContext dbContext,
+        IMessagePublisher messagePublisher,
+        IPaymentClient paymentClient) : ControllerBase
     {
         [HttpPost]
         public async Task<IActionResult> PlaceOrder([FromBody] OrderModel order, [FromHeader(Name = "X-Message-Id")] Guid? messageId = null)
         {
             order.Id = Guid.NewGuid();
-            order.Status = "Placed";
             order.UpdatedAtUtc = DateTime.UtcNow;
 
+            var amount = order.Quantity * order.UnitPrice;
+            var payment = await paymentClient.AuthorizeAsync(order.Id, amount, "USD", HttpContext.RequestAborted);
+
+            if (!payment.Success)
+            {
+                order.Status = "PaymentRejected";
+                return BadRequest(new { order.Id, order.Status, payment.Reason });
+            }
+
+            order.Status = "Placed";
             dbContext.Orders.Add(order);
 
             var evt = new OrderPlaced(order.Id, order.ProductId, order.Quantity, order.UnitPrice, order.Status);
@@ -36,6 +48,7 @@ namespace Product.Order.API.Controllers
             await dbContext.SaveChangesAsync();
             return Ok(order);
         }
+    
 
         [HttpPut("{id:guid}")]
         public async Task<IActionResult> UpdateOrder(Guid id, [FromBody] OrderModel updated, [FromHeader(Name = "X-Message-Id")] Guid? messageId = null)

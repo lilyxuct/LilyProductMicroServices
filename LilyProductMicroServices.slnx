@@ -3,6 +3,7 @@
     <File Path="docker-compose.yml" />
   </Folder>
   <Project Path="IdenpotencyUnitTest/IdenpotencyUnitTest.csproj" Id="3f9f683a-0fed-448c-b1bb-b2b3c736f1f0" />
+  <Project Path="Payment.API/Product.Payment.API.csproj" Id="b3b0a88c-4af2-4e96-a0c3-f3307a982a79" />
   <Project Path="Product.API/Product.API.csproj" />
   <Project Path="Product.Contract/Product.Contracts.csproj" />
   <Project Path="Product.Inventory.API/Product.Inventory.API.csproj" Id="61883c8e-e0e8-4fbe-93f3-6dd66f661eae" />

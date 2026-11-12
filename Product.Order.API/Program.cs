@@ -115,6 +115,14 @@ builder.Services.AddOpenTelemetry()
             });
     });
 
+// after other service registrations
+builder.Services.AddHttpClient<IPaymentClient, PaymentApiClient>((sp, client) =>
+{
+    var configuration = sp.GetRequiredService<IConfiguration>();
+    var baseUrl = configuration["PaymentApi:BaseUrl"] ?? "http://localhost:5180";
+    client.BaseAddress = new Uri(baseUrl);
+});
+
 var app = builder.Build();
 
 app.UseHttpsRedirection();
