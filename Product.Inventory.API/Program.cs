@@ -53,6 +53,9 @@ builder.Services.AddMassTransit(x =>
         o.UseBusOutbox();
     });
 
+
+
+
     x.UsingRabbitMq((context, cfg) =>
     {
         cfg.Host("localhost", "/", h =>

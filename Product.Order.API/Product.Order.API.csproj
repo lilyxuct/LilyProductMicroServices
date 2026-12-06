@@ -1,12 +1,14 @@
-<Project Sdk="Microsoft.NET.Sdk.Web">
+﻿<Project Sdk="Microsoft.NET.Sdk.Web">
 
 	<PropertyGroup>
 		<TargetFramework>net10.0</TargetFramework>
 		<Nullable>enable</Nullable>
 		<ImplicitUsings>enable</ImplicitUsings>
+		<UserSecretsId>5fefff0f-c929-4acc-bdd2-74f166c7fbc8</UserSecretsId>
 	</PropertyGroup>
 
 	<ItemGroup>
+		<PackageReference Include="Azure.Identity" Version="1.21.0" />
 		<PackageReference Include="MassTransit.EntityFrameworkCore" Version="8.5.7" />
 		<PackageReference Include="MassTransit.RabbitMQ" Version="8.5.7" />
 		<PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="10.0.12" />
@@ -20,11 +22,13 @@
 			<PrivateAssets>all</PrivateAssets>
 			<IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
 		</PackageReference>
+		<PackageReference Include="Microsoft.Identity.Web" Version="4.18.0" />
 		<PackageReference Include="Polly" Version="8.1.0" />
 		<PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
 		<PackageReference Include="Serilog.Settings.Configuration" Version="9.0.0" />
 		<PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
 		<PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
+		<PackageReference Include="Serilog.Sinks.OpenTelemetry" Version="4.3.0" />
 		<PackageReference Include="Swashbuckle.AspNetCore" Version="10.3.0" />
 
 		<PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.9.0" />

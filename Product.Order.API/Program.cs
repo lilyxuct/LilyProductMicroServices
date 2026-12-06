@@ -14,16 +14,46 @@ using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Asp.Versioning;
 using Asp.Versioning.ApiExplorer;
-
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Identity.Web;
+using Azure.Core;
+using Azure.Identity;
+using OpenTelemetry.Metrics;
+using Serilog.Sinks.OpenTelemetry;
 
 var builder = WebApplication.CreateBuilder(args);
+
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddMicrosoftIdentityWebApi(
+        builder.Configuration.GetSection("AzureAd"));
+
+builder.Services.AddAuthorization();
 
 var dbPath = Path.Combine(builder.Environment.ContentRootPath, "order_db.sqlite");
 builder.Configuration["ConnectionStrings:DefaultConnection"] = $"Data Source={dbPath}";
 
+var otlpEndpoint = builder.Configuration["OpenTelemetry:Otlp:Endpoint"]
+    ?? "http://localhost:4317";
+
+var serviceVersion = typeof(Program).Assembly.GetName().Version?.ToString()
+    ?? "1.0.0";
+
 Log.Logger = new LoggerConfiguration()
     .ReadFrom.Configuration(builder.Configuration)
     .Enrich.FromLogContext()
+    .WriteTo.OpenTelemetry(options =>
+    {
+        options.Endpoint = otlpEndpoint;
+        options.Protocol = OtlpProtocol.Grpc;
+        options.ResourceAttributes = new Dictionary<string, object>
+        {
+            ["service.name"] = "Product.Order.API",
+            ["service.version"] = serviceVersion
+        };
+        options.OnBeginSuppressInstrumentation =
+            OpenTelemetry.SuppressInstrumentationScope.Begin;
+    })
     .CreateLogger();
 
 builder.Host.UseSerilog();
@@ -117,19 +147,22 @@ builder.Services.AddMassTransit(x =>
 builder.Services.AddOpenTelemetry()
     .ConfigureResource(resource => resource.AddService(
         serviceName: "Product.Order.API",
-        serviceVersion: typeof(Program).Assembly.GetName().Version?.ToString() ?? "1.0.0"))
-    .WithTracing(tracing =>
-    {
-        tracing
-            .AddAspNetCoreInstrumentation()
-            .AddHttpClientInstrumentation()
-            .AddSource("MassTransit")
-            .AddOtlpExporter(options =>
-            {
-                options.Endpoint = new Uri(
-                    builder.Configuration["OpenTelemetry:Otlp:Endpoint"] ?? "http://localhost:4317");
-            });
-    });
+        serviceVersion: serviceVersion))
+    .WithTracing(tracing => tracing
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
+        .AddSource("MassTransit")
+        .AddOtlpExporter(options =>
+        {
+            options.Endpoint = new Uri(otlpEndpoint);
+        }))
+    .WithMetrics(metrics => metrics
+        .AddAspNetCoreInstrumentation()
+        .AddHttpClientInstrumentation()
+        .AddOtlpExporter(options =>
+        {
+            options.Endpoint = new Uri(otlpEndpoint);
+        }));
 
 // after other service registrations
 builder.Services.AddHttpClient<IPaymentClient, PaymentApiClient>((sp, client) =>
@@ -137,6 +170,28 @@ builder.Services.AddHttpClient<IPaymentClient, PaymentApiClient>((sp, client) =>
     var configuration = sp.GetRequiredService<IConfiguration>();
     var baseUrl = configuration["PaymentApi:BaseUrl"] ?? "http://localhost:5180";
     client.BaseAddress = new Uri(baseUrl);
+});
+
+builder.Services.AddSingleton<TokenCredential>(services =>
+{
+    var environment = services.GetRequiredService<IHostEnvironment>();
+    var configuration = services.GetRequiredService<IConfiguration>();
+
+    if (environment.IsDevelopment())
+    {
+        var tenantId = configuration["PaymentIdentity:TenantId"]
+            ?? throw new InvalidOperationException("PaymentIdentity:TenantId is required.");
+
+        var clientId = configuration["PaymentIdentity:ClientId"]
+            ?? throw new InvalidOperationException("PaymentIdentity:ClientId is required.");
+
+        var clientSecret = configuration["PaymentIdentity:ClientSecret"]
+            ?? throw new InvalidOperationException("PaymentIdentity:ClientSecret is required.");
+
+        return new ClientSecretCredential(tenantId, clientId, clientSecret);
+    }
+
+    return new ManagedIdentityCredential();
 });
 
 var app = builder.Build();
@@ -149,6 +204,7 @@ app.UseSwaggerUI(c =>
     c.RoutePrefix = string.Empty;
 });
 
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 

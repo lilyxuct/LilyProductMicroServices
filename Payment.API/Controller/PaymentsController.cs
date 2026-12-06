@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using Product.Payment.API.Data;
 using Product.Payment.API.Models;
+using Microsoft.AspNetCore.Authorization;
 
 namespace Product.Payment.API.Controllers;
 
@@ -16,6 +17,7 @@ public class PaymentsController(PaymentDbContext db, ILogger<PaymentsController>
     public record PaymentResponse(Guid PaymentId, Guid OrderId, decimal Amount, string Currency, string Status, string? FailureReason);
 
     [HttpPost("authorize")]
+    [Authorize(Policy = "AuthorizePayments")]
     public async Task<ActionResult<PaymentResponse>> Authorize([FromBody] AuthorizePaymentRequest request, CancellationToken ct)
     {
         logger.LogInformation("Authorize request received. OrderId={OrderId}, Amount={Amount}, Currency={Currency}",
@@ -61,6 +63,7 @@ public class PaymentsController(PaymentDbContext db, ILogger<PaymentsController>
     }
 
     [HttpPost("refund")]
+    [Authorize(Policy = "PaymentAccessNotConfigured")]
     public async Task<ActionResult<PaymentResponse>> Refund([FromBody] RefundPaymentRequest request, CancellationToken ct)
     {
         logger.LogInformation("Refund request received. OrderId={OrderId}", request.OrderId);
@@ -93,6 +96,7 @@ public class PaymentsController(PaymentDbContext db, ILogger<PaymentsController>
     }
 
     [HttpGet("order/{orderId:guid}")]
+    [Authorize(Policy = "PaymentAccessNotConfigured")]
     public async Task<ActionResult<PaymentResponse>> GetByOrderId(Guid orderId, CancellationToken ct)
     {
         logger.LogInformation("Get payment by order. OrderId={OrderId}", orderId);

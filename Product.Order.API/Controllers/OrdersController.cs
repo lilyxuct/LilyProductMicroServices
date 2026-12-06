@@ -1,15 +1,20 @@
 using Asp.Versioning;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Identity.Web.Resource;
 using Polly.CircuitBreaker;
 using Product.Contracts.Events;
 using Product.Order.API.Data;
 using Product.Order.API.Models;
 using Product.Order.API.Services;
+using Microsoft.Identity.Web;
 
 namespace Product.Order.API.Controllers
 {
     [ApiController]
+    [Authorize]
+    [RequiredScope("access_as_user")]
     [ApiVersion("1.0")]
     [Route("api/v{version:apiVersion}/[controller]")]
     public class OrdersController(

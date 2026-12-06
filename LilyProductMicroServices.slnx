@@ -1,14 +1,19 @@
 <Solution>
+  <Folder Name="/.github/" />
+  <Folder Name="/.github/skills/" />
+  <Folder Name="/.github/skills/architecture-review/" />
+  <Folder Name="/.github/skills/csharp-code-review/" />
+  <Folder Name="/.github/skills/efcore-review/" />
   <Folder Name="/Solution Items/">
     <File Path="docker-compose.yml" />
   </Folder>
-  <Project Path="IdenpotencyUnitTest/IdenpotencyUnitTest.csproj" Id="3f9f683a-0fed-448c-b1bb-b2b3c736f1f0" />
-  <Project Path="Payment.API/Product.Payment.API.csproj" Id="b3b0a88c-4af2-4e96-a0c3-f3307a982a79" />
-  <Project Path="Product.API/Product.API.csproj" />
-  <Project Path="Product.Contract/Product.Contracts.csproj" />
-  <Project Path="Product.Inventory.API/Product.Inventory.API.csproj" Id="61883c8e-e0e8-4fbe-93f3-6dd66f661eae" />
-  <Project Path="Product.Order.API/Product.Order.API.csproj" Id="371e729d-cd37-4995-846d-bf522b4c1ef6" />
-  <Project Path="Product.Search.API/Product.Search.API.csproj" />
-  <Project Path="SagaIntegrationTest/SagaIntegrationTest.csproj" Id="b563915b-f713-47ec-89f3-343ff2cb6f56" />
-  <Project Path="SagaUnitTest/SagaUnitTest.csproj" Id="749ddf78-edd4-4514-bc2c-2b8dd0fae805" />
+  <Project Path="../../../../../../../../Applications/dotnetmodern/LilyProductMicroServices/IdenpotencyUnitTest/IdenpotencyUnitTest.csproj" Id="3f9f683a-0fed-448c-b1bb-b2b3c736f1f0" />
+  <Project Path="../../../../../../../../Applications/dotnetmodern/LilyProductMicroServices/Payment.API/Product.Payment.API.csproj" Id="b3b0a88c-4af2-4e96-a0c3-f3307a982a79" />
+  <Project Path="../../../../../../../../Applications/dotnetmodern/LilyProductMicroServices/Product.API/Product.API.csproj" />
+  <Project Path="../../../../../../../../Applications/dotnetmodern/LilyProductMicroServices/Product.Contract/Product.Contracts.csproj" />
+  <Project Path="../../../../../../../../Applications/dotnetmodern/LilyProductMicroServices/Product.Inventory.API/Product.Inventory.API.csproj" Id="61883c8e-e0e8-4fbe-93f3-6dd66f661eae" />
+  <Project Path="../../../../../../../../Applications/dotnetmodern/LilyProductMicroServices/Product.Order.API/Product.Order.API.csproj" Id="371e729d-cd37-4995-846d-bf522b4c1ef6" />
+  <Project Path="../../../../../../../../Applications/dotnetmodern/LilyProductMicroServices/Product.Search.API/Product.Search.API.csproj" />
+  <Project Path="../../../../../../../../Applications/dotnetmodern/LilyProductMicroServices/SagaIntegrationTest/SagaIntegrationTest.csproj" Id="b563915b-f713-47ec-89f3-343ff2cb6f56" />
+  <Project Path="../../../../../../../../Applications/dotnetmodern/LilyProductMicroServices/SagaUnitTest/SagaUnitTest.csproj" Id="749ddf78-edd4-4514-bc2c-2b8dd0fae805" />
 </Solution>

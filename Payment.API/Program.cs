@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.OpenApi;
 using Product.Payment.API.Data;
 using Serilog;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.Identity.Web;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -42,6 +44,32 @@ builder.Services.AddSwaggerGen(c =>
 builder.Services.AddDbContext<PaymentDbContext>(options =>
     options.UseSqlite(builder.Configuration.GetConnectionString("DefaultConnection")));
 
+builder.Services
+    .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddMicrosoftIdentityWebApi(
+        builder.Configuration.GetSection("AzureAd"));
+
+builder.Services.AddAuthorization(options =>
+{
+    options.AddPolicy("AuthorizePayments", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireRole("Payment.Authorize");
+
+        // This endpoint accepts application tokens, not delegated user tokens.
+        policy.RequireAssertion(context =>
+            !context.User.HasClaim(claim =>
+                claim.Type == "scp" ||
+                claim.Type == "http://schemas.microsoft.com/identity/claims/scope"));
+    });
+
+    options.AddPolicy("PaymentAccessNotConfigured", policy =>
+    {
+        policy.RequireAuthenticatedUser();
+        policy.RequireAssertion(_ => false);
+    });
+});
+
 var app = builder.Build();
 
 app.UseSwagger();
@@ -52,6 +80,8 @@ app.UseSwaggerUI(c =>
 });
 
 app.UseHttpsRedirection();
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 
 await app.RunAsync();
